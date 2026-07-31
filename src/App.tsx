@@ -1,74 +1,206 @@
 import './App.css'
-import {useState} from "react";
+import {useState, type DragEvent} from 'react'
 
-interface ICard {
-    id: number;
-    order: number;
-    text: string;
+interface IItem {
+    id: number
+    title: string
 }
 
+interface IBoard {
+    id: number
+    title: string
+    items: IItem[]
+}
+
+interface IDraggedItem {
+    boardId: number
+    itemId: number
+}
+
+const initialBoards: IBoard[] = [
+    {
+        id: 1,
+        title: 'To Do',
+        items: [
+            {id: 1, title: 'Изучить React'},
+            {id: 2, title: 'Написать код'},
+            {id: 3, title: 'Протестировать'},
+        ],
+    },
+    {
+        id: 2,
+        title: 'In Progress',
+        items: [
+            {id: 4, title: 'Рефакторинг'},
+            {id: 5, title: 'Оптимизация'},
+        ],
+    },
+    {
+        id: 3,
+        title: 'Done',
+        items: [
+            {id: 6, title: 'Деплой'},
+            {id: 7, title: 'Документация'},
+        ],
+    },
+]
+
 function App() {
+    const [boards, setBoards] = useState<IBoard[]>(initialBoards)
+    const [draggedItem, setDraggedItem] = useState<IDraggedItem | null>(null)
 
-    const [cardList, setCardList] = useState<ICard[]>([
-        {id: 1, order: 2, text: 'Карточка 1'},
-        {id: 2, order: 3, text: 'Карточка 2'},
-        {id: 3, order: 4, text: 'Карточка 3'},
-        {id: 4, order: 1, text: 'Карточка 4'},
-    ])
-
-    const [currentCard, setCurrentCard] = useState<ICard>({id: 1, order: 2, text: 'Карточка 1'});
-
-    const sortCardList = (cardList: ICard[]) => [...cardList].sort((a, b) => a.order - b.order);
-
-    function handleDragStart(e: React.DragEvent<HTMLDivElement>, card: ICard) {
-        e.currentTarget.style.backgroundColor = 'yellow';
-        setCurrentCard(card);
+    function findBoardIndex(boardId: number): number {
+        return boards.findIndex(b => b.id === boardId)
     }
 
-    function handleDragLeave(e: React.DragEvent<HTMLDivElement>) {
-        e.currentTarget.style.backgroundColor = 'white';
+    function findItemIndex(board: IBoard, itemId: number): number {
+        return board.items.findIndex(i => i.id === itemId)
     }
 
-    function handleDragEnd(e: React.DragEvent<HTMLDivElement>) {
-        e.currentTarget.style.backgroundColor = 'red';
+    function getDropContext(
+        boards: IBoard[],
+        draggedItem: IDraggedItem,
+        targetBoardId: number,
+        targetItemId?: number,
+    ) {
+        const draggedBoardIndex = findBoardIndex(draggedItem.boardId);
+        const draggedBoard = boards[draggedBoardIndex];
+        const draggedItemIndex = findItemIndex(draggedBoard, draggedItem.itemId);
+        const draggedCard = draggedBoard.items[draggedItemIndex];
+
+        const targetBoardIndex = findBoardIndex(targetBoardId);
+        const targetBoard = boards[targetBoardIndex];
+        const targetItemIndex = targetItemId !== undefined ? findItemIndex(targetBoard, targetItemId) : undefined;
+
+        return {
+            draggedBoardIndex,
+            draggedBoard,
+            draggedItemIndex,
+            draggedCard,
+            targetBoardIndex,
+            targetBoard,
+            targetItemIndex,
+        };
     }
 
-    function handleDragOver(e: React.DragEvent<HTMLDivElement>) {
+    function handleDragStart(boardId: number, itemId: number) {
+        setDraggedItem({boardId, itemId})
+    }
+
+    function handleDragOver(e: DragEvent<HTMLDivElement>) {
         e.preventDefault();
-        e.currentTarget.style.backgroundColor = 'lightgray';
+        e.currentTarget.style.boxShadow = '0px 4px 13px gray';
     }
 
-    function handleDrop(e: React.DragEvent<HTMLDivElement>, card: ICard) {
+    function handleDragLeave(e: DragEvent<HTMLDivElement>) {
+        e.currentTarget.style.boxShadow = 'none';
+    }
+
+    function handleDropOnItem(
+        e: DragEvent<HTMLDivElement>,
+        targetBoardId: number,
+        targetItemId: number
+    ) {
         e.preventDefault();
-        setCardList(cardList.map(c => {
-            if (c.id === card.id) {
-                return {...c, order: currentCard.order};
+        e.stopPropagation();
+        e.currentTarget.style.boxShadow = 'none';
+
+        if (!draggedItem) return;
+
+        const  {
+            draggedBoardIndex,
+            draggedItemIndex,
+            targetBoardIndex,
+            targetItemIndex
+        } = getDropContext(boards, draggedItem, targetBoardId , targetItemId);
+
+        if (!targetItemIndex) return
+
+        const newBoards = boards.map((b, index) => {
+            if (index === draggedBoardIndex && index === targetBoardIndex) {
+                const newItems = [...b.items];
+                [newItems[draggedItemIndex], newItems[targetItemIndex]] = [newItems[targetItemIndex], newItems[draggedItemIndex]];
+                return {...b, items: newItems};
             }
-            if (c.id === currentCard.id) {
-                return {...c, order: card.order};
+            if (index === draggedBoardIndex) {
+                const newItems = b.items.toSpliced(draggedItemIndex, 1);
+                return {...b, items: newItems};
             }
-            return c;
-        }))
-        e.currentTarget.style.backgroundColor = 'green';
+            if (index === targetBoardIndex) {
+                const draggedBoard = boards[draggedBoardIndex];
+                const draggedCard = draggedBoard.items[draggedItemIndex];
+                const newItems = b.items.toSpliced(targetItemIndex + 1, 0, draggedCard)
+                return {...b, items: newItems};
+            }
+            return b
+        })
+        setBoards(newBoards);
+        setDraggedItem(null);
+
+    }
+
+    function handleDropOnBoard(e: DragEvent<HTMLDivElement>, targetBoardId: number) {
+        e.preventDefault();
+
+        if (!draggedItem) return
+
+        const  {
+            draggedBoardIndex,
+            draggedItemIndex,
+            draggedCard,
+            targetBoardIndex,
+        } = getDropContext(boards, draggedItem, targetBoardId);
+
+        if (draggedBoardIndex === targetBoardIndex) {
+            setDraggedItem(null)
+            return
+        }
+
+        const newBoards = boards.map((b, index) => {
+
+            if (index === draggedBoardIndex) {
+                const newItems = b.items.toSpliced(draggedItemIndex, 1);
+                return {...b, items: newItems};
+            }
+            if (index === targetBoardIndex) {
+                const newItems = [...b.items];
+                newItems.push(draggedCard);
+                return {...b, items: newItems};
+            }
+            return b
+        })
+        setBoards(newBoards);
+        setDraggedItem(null);
+
     }
 
     return (
-        <>
-            <div className="app">
-                {sortCardList(cardList).map(card =>
-                    <div className="card"
-                         key={card.id}
-                         onDragStart={(e) => handleDragStart(e, card)} //срабатывает один раз в момент, когда пользователь начал перетаскивать элемент
-                         onDragLeave={(e) => handleDragLeave(e)} //срабатывает, когда перетаскиваемый элемент покинул границы зоны сброса(СВОЮ)
-                         onDragEnd={(e) => handleDragEnd(e)} // срабатывает в самом конце, когда пользователь отпустил кнопку мыши
-                         onDragOver={(e) => handleDragOver(e)} //срабатывает постоянно, пока курсор с перетаскиваемым объектом находится над зоной сброса(это все элементы с onDragOver)
-                         onDrop={(e) => handleDrop(e, card)} //срабатывает в момент сброса
-                         draggable={true}
-                    >
-                        {card.text}
-                    </div>)}
-            </div>
-        </>
+        <div className="app">
+            {boards.map(board => (
+                <div
+                    className="board"
+                    key={board.id}
+                    onDragOver={handleDragOver}
+                    onDragLeave={handleDragLeave}
+                    onDrop={e => handleDropOnBoard(e, board.id)}
+                >
+                    <div className="board__title">{board.title}</div>
+                    {board.items.map(item => (
+                        <div
+                            className="item"
+                            key={item.id}
+                            draggable
+                            onDragStart={() => handleDragStart(board.id, item.id)}
+                            onDragOver={handleDragOver}
+                            onDragLeave={handleDragLeave}
+                            onDrop={e => handleDropOnItem(e, board.id, item.id)}
+                        >
+                            {item.title}
+                        </div>
+                    ))}
+                </div>
+            ))}
+        </div>
     )
 }
 

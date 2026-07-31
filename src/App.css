@@ -1,25 +1,66 @@
+/* app.css */
+
+/*T TODO Заменить стили */
 * {
-    padding: 0;
     margin: 0;
+    padding: 0;
     box-sizing: border-box;
 }
 
-.app {
-    width: 100vw;
-    height: 100vh;
+body {
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    background: #f0f2f5;
+    min-height: 100vh;
     display: flex;
-    align-items: center;
     justify-content: center;
+    align-items: flex-start;
+    padding: 20px;
 }
 
-.card {
-    width: 200px;
-    height: 300px;
-    border: 5px solid black;
-    border-radius: 10px;
+.app {
     display: flex;
+    gap: 20px;
+    flex-wrap: wrap;
     justify-content: center;
-    align-items: center;
-    margin: 20px;
+    width: 100%;
+    max-width: 1200px;
+}
+
+.board {
+    background: #ebecf0;
+    border-radius: 12px;
+    padding: 12px;
+    width: 280px;
+    min-height: 200px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    transition: box-shadow 0.2s;
+}
+
+.board__title {
+    font-weight: 600;
+    font-size: 16px;
+    padding: 6px 8px;
+    color: #172b4d;
+    user-select: none;
+}
+
+.item {
+    background: white;
+    padding: 10px 14px;
+    border-radius: 8px;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
     cursor: grab;
+    transition: background 0.2s, box-shadow 0.2s, transform 0.1s;
+    user-select: none;
+}
+
+.item:hover {
+    background: #fafbfc;
+}
+
+.item:active {
+    cursor: grabbing;
 }
